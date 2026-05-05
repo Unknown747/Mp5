@@ -3,20 +3,32 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: MT5 Bridge API — Full Bridge between MetaTrader 5 EA and Web Dashboard
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: ea
+    description: EA data push and status
+  - name: signals
+    description: Signal queue — web panel sends, EA polls and executes
+  - name: positions
+    description: Open positions
+  - name: history
+    description: Trade history
+  - name: config
+    description: EA configuration parameters
+  - name: stats
+    description: Performance statistics and summaries
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +36,228 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── EA DATA PUSH ─────────────────────────────────────────────────────────────
+  /ea/data:
+    post:
+      operationId: pushEaData
+      tags: [ea]
+      summary: EA pushes live account + position data every N ticks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EaDataPayload"
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /ea/status:
+    get:
+      operationId: getEaStatus
+      tags: [ea]
+      summary: Get EA connection status and last heartbeat
+      responses:
+        "200":
+          description: EA status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EaStatus"
+
+  # ── SIGNAL QUEUE ─────────────────────────────────────────────────────────────
+  /signals:
+    get:
+      operationId: listSignals
+      tags: [signals]
+      summary: EA polls this for pending signals to execute
+      parameters:
+        - name: apiKey
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Pending signals list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Signal"
+    post:
+      operationId: createSignal
+      tags: [signals]
+      summary: Web panel sends a new signal/command to the EA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSignalBody"
+      responses:
+        "201":
+          description: Signal created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signal"
+
+  /signals/{id}/ack:
+    post:
+      operationId: acknowledgeSignal
+      tags: [signals]
+      summary: EA marks a signal as processed (acknowledged)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AckSignalBody"
+      responses:
+        "200":
+          description: Signal acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  # ── POSITIONS ────────────────────────────────────────────────────────────────
+  /positions:
+    get:
+      operationId: getPositions
+      tags: [positions]
+      summary: Get current open positions
+      responses:
+        "200":
+          description: Open positions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Position"
+
+  # ── TRADE HISTORY ────────────────────────────────────────────────────────────
+  /history:
+    get:
+      operationId: getHistory
+      tags: [history]
+      summary: Get closed trade history
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade history list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClosedTrade"
+
+  # ── CONFIG ───────────────────────────────────────────────────────────────────
+  /config:
+    get:
+      operationId: getConfig
+      tags: [config]
+      summary: Get current EA configuration
+      responses:
+        "200":
+          description: EA config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EaConfig"
+    post:
+      operationId: updateConfig
+      tags: [config]
+      summary: Update EA configuration (web panel writes, EA reads on next poll)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EaConfig"
+      responses:
+        "200":
+          description: Config updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EaConfig"
+
+  # ── STATS (WOW ENDPOINTS) ────────────────────────────────────────────────────
+  /stats/summary:
+    get:
+      operationId: getStatsSummary
+      tags: [stats]
+      summary: Performance summary — equity, balance, drawdown, win rate, daily PnL
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsSummary"
+
+  /stats/equity-curve:
+    get:
+      operationId: getEquityCurve
+      tags: [stats]
+      summary: Historical equity curve data points
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Equity curve data points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EquityPoint"
+
+  /stats/daily-pnl:
+    get:
+      operationId: getDailyPnl
+      tags: [stats]
+      summary: Daily PnL aggregated by day
+      responses:
+        "200":
+          description: Daily PnL list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DailyPnl"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +265,294 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+      required: [ok]
+
+    # ── EA DATA PUSH ────────────────────────────────────────────────────────────
+    EaDataPayload:
+      type: object
+      properties:
+        apiKey:
+          type: string
+        magic:
+          type: integer
+        symbol:
+          type: string
+        balance:
+          type: number
+        equity:
+          type: number
+        freeMargin:
+          type: number
+        marginLevel:
+          type: number
+        dailyPnl:
+          type: number
+        totalTrades:
+          type: integer
+        winTrades:
+          type: integer
+        winRate:
+          type: number
+        dynamicRisk:
+          type: number
+        isRunning:
+          type: boolean
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Position"
+        serverTime:
+          type: string
+      required: [balance, equity, isRunning, positions]
+
+    EaStatus:
+      type: object
+      properties:
+        online:
+          type: boolean
+        isRunning:
+          type: boolean
+        lastHeartbeat:
+          type: ["string", "null"]
+        secondsSinceLastUpdate:
+          type: ["integer", "null"]
+        symbol:
+          type: ["string", "null"]
+        magic:
+          type: ["integer", "null"]
+      required: [online, isRunning]
+
+    # ── SIGNAL ──────────────────────────────────────────────────────────────────
+    Signal:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [BUY, SELL, CLOSE_ALL, CLOSE_TICKET, START, STOP, UPDATE_CONFIG]
+        symbol:
+          type: ["string", "null"]
+        lots:
+          type: ["number", "null"]
+        stopLoss:
+          type: ["number", "null"]
+        takeProfit:
+          type: ["number", "null"]
+        ticket:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [pending, acknowledged, failed]
+        createdAt:
+          type: string
+        note:
+          type: ["string", "null"]
+      required: [id, type, status, createdAt]
+
+    CreateSignalBody:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [BUY, SELL, CLOSE_ALL, CLOSE_TICKET, START, STOP, UPDATE_CONFIG]
+        symbol:
+          type: ["string", "null"]
+        lots:
+          type: ["number", "null"]
+        stopLoss:
+          type: ["number", "null"]
+        takeProfit:
+          type: ["number", "null"]
+        ticket:
+          type: ["integer", "null"]
+        note:
+          type: ["string", "null"]
+      required: [type]
+
+    AckSignalBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [acknowledged, failed]
+        message:
+          type: ["string", "null"]
+      required: [status]
+
+    # ── POSITION ────────────────────────────────────────────────────────────────
+    Position:
+      type: object
+      properties:
+        ticket:
+          type: integer
+        symbol:
+          type: string
+        type:
+          type: string
+          enum: [BUY, SELL]
+        lots:
+          type: number
+        openPrice:
+          type: number
+        currentPrice:
+          type: number
+        stopLoss:
+          type: number
+        takeProfit:
+          type: number
+        profit:
+          type: number
+        profitPips:
+          type: number
+        openTime:
+          type: string
+        comment:
+          type: ["string", "null"]
+      required: [ticket, symbol, type, lots, openPrice, currentPrice, profit, openTime]
+
+    # ── CLOSED TRADE ────────────────────────────────────────────────────────────
+    ClosedTrade:
+      type: object
+      properties:
+        ticket:
+          type: integer
+        symbol:
+          type: string
+        type:
+          type: string
+          enum: [BUY, SELL]
+        lots:
+          type: number
+        openPrice:
+          type: number
+        closePrice:
+          type: number
+        profit:
+          type: number
+        pips:
+          type: number
+        openTime:
+          type: string
+        closeTime:
+          type: string
+        comment:
+          type: ["string", "null"]
+      required: [ticket, symbol, type, lots, openPrice, closePrice, profit, openTime, closeTime]
+
+    # ── CONFIG ──────────────────────────────────────────────────────────────────
+    EaConfig:
+      type: object
+      properties:
+        magicNumber:
+          type: integer
+        maFastPeriod:
+          type: integer
+        maSlowPeriod:
+          type: integer
+        rsiPeriod:
+          type: integer
+        rsiOversold:
+          type: number
+        rsiOverbought:
+          type: number
+        bbPeriod:
+          type: integer
+        bbDeviation:
+          type: number
+        macdFast:
+          type: integer
+        macdSlow:
+          type: integer
+        macdSignal:
+          type: integer
+        riskPercent:
+          type: number
+        maxDailyDrawdown:
+          type: number
+        maxPositions:
+          type: integer
+        minScore:
+          type: integer
+        sessionStart:
+          type: string
+        sessionEnd:
+          type: string
+        breakevenPips:
+          type: integer
+        partialClosePips:
+          type: integer
+        trailingPips:
+          type: integer
+        trailingStep:
+          type: integer
+      required: [magicNumber, riskPercent, maxDailyDrawdown, minScore]
+
+    # ── STATS ───────────────────────────────────────────────────────────────────
+    StatsSummary:
+      type: object
+      properties:
+        balance:
+          type: number
+        equity:
+          type: number
+        freeMargin:
+          type: number
+        dailyPnl:
+          type: number
+        dailyPnlPct:
+          type: number
+        totalPnl:
+          type: number
+        drawdown:
+          type: number
+        drawdownPct:
+          type: number
+        winRate:
+          type: number
+        totalTrades:
+          type: integer
+        winTrades:
+          type: integer
+        openPositions:
+          type: integer
+        dynamicRisk:
+          type: number
+        isRunning:
+          type: boolean
+        online:
+          type: boolean
+      required: [balance, equity, winRate, totalTrades, openPositions, isRunning, online]
+
+    EquityPoint:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        equity:
+          type: number
+        balance:
+          type: number
+      required: [timestamp, equity, balance]
+
+    DailyPnl:
+      type: object
+      properties:
+        date:
+          type: string
+        pnl:
+          type: number
+        trades:
+          type: integer
+        winRate:
+          type: number
+      required: [date, pnl, trades, winRate]
