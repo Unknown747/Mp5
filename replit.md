@@ -11,6 +11,7 @@ pnpm workspace monorepo using TypeScript. MT5 Bridge system — Full Bridge betw
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
+- **Database**: SQLite via `better-sqlite3` → `/home/runner/workspace/mt5.db`
 - **Validation**: Zod (`zod/v4`)
 - **API codegen**: Orval (from OpenAPI spec at `lib/api-spec/openapi.yaml`)
 - **Frontend**: React + Vite + TailwindCSS + Recharts
@@ -53,6 +54,22 @@ To use:
 1. Set `InpServerURL` to your deployed Replit app URL (e.g. `https://your-app.replit.app`)
 2. Set `InpApiKey` to the key shown in the dashboard Config page
 3. Allow the URL in MT5 Tools → Options → Expert Advisors → Allow WebRequest
+
+## Database Persistence (SQLite)
+
+File: `/home/runner/workspace/mt5.db` (WAL mode, survives server restart)
+
+| Table | Isi | Limit |
+|---|---|---|
+| `ea_live_data` | Satu baris — balance, equity, status EA terakhir | — |
+| `positions` | Posisi terbuka saat ini (replace on every push) | — |
+| `history` | Riwayat trade tertutup | 200 trade terbaru |
+| `signals` | Antrean sinyal + status | tidak terbatas |
+| `ea_config` | Satu baris konfigurasi EA | — |
+| `equity_curve` | Time series equity/balance | 500 titik terbaru |
+| `daily_pnl` | Agregasi PnL per hari | 90 hari |
+
+Env var `DB_PATH` dapat digunakan untuk mengganti lokasi file DB.
 
 ## API Key Authentication
 

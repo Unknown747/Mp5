@@ -10,6 +10,7 @@ router.get("/config", (_req, res) => {
 router.post("/config", (req, res) => {
   const body = req.body;
   Object.assign(store.config, body);
+  store.saveConfig();
   res.json(store.config);
 });
 
