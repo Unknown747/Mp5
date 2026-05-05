@@ -49,7 +49,23 @@ MetaTrader 5 (EA)
 
 - `BestPerformanceEA_Bridge.mq5` — Full Bridge EA (HTTP push + signal polling + core strategy)
 
-To use: set `InpServerURL` to your deployed Replit app URL (e.g. `https://your-app.replit.app`), then allow the URL in MT5 Tools → Options → Expert Advisors → Allow WebRequest.
+To use:
+1. Set `InpServerURL` to your deployed Replit app URL (e.g. `https://your-app.replit.app`)
+2. Set `InpApiKey` to the key shown in the dashboard Config page
+3. Allow the URL in MT5 Tools → Options → Expert Advisors → Allow WebRequest
+
+## API Key Authentication
+
+EA-only endpoints are protected by an API key (`EA_API_KEY` env var, stored as shared env var).
+
+**Protected endpoints (require `X-Api-Key` header, `Authorization: Bearer <key>`, body `apiKey`, or query `apiKey`):**
+- `POST /api/ea/data`
+- `GET /api/signals`
+- `POST /api/signals/:id/ack`
+
+**Open endpoints (no auth needed — dashboard/admin):**
+- `GET /api/ea/status`, `POST /api/signals`, `GET /api/positions`, `GET /api/history`, `GET /api/config`, `POST /api/config`, `GET /api/stats/*`
+- `GET /api/admin/api-key` — returns the key for display in Config page
 
 ## API Endpoints
 

@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { store } from "../lib/store";
+import { requireEaApiKey } from "../middlewares/eaAuth";
 import type { Position } from "../lib/store";
 
 const router = Router();
 
-router.post("/ea/data", (req, res) => {
+router.post("/ea/data", requireEaApiKey, (req, res) => {
   const body = req.body;
   const positions: Position[] = (body.positions ?? []).map((p: Position) => ({
     ticket: p.ticket,

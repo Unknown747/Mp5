@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { store } from "../lib/store";
+import { requireEaApiKey } from "../middlewares/eaAuth";
 import type { SignalType, SignalStatus } from "../lib/store";
 
 const router = Router();
 
-router.get("/signals", (_req, res) => {
+// EA polls this — requires API key
+router.get("/signals", requireEaApiKey, (_req, res) => {
   res.json(store.getPendingSignals());
 });
 
@@ -27,7 +29,8 @@ router.post("/signals", (req, res) => {
   res.status(201).json(signal);
 });
 
-router.post("/signals/:id/ack", (req, res) => {
+// EA acks — requires API key
+router.post("/signals/:id/ack", requireEaApiKey, (req, res) => {
   const { id } = req.params;
   const { status } = req.body as { status: SignalStatus; message?: string };
 

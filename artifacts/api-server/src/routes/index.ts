@@ -6,6 +6,7 @@ import positionsRouter from "./positions";
 import historyRouter from "./history";
 import configRouter from "./config";
 import statsRouter from "./stats";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(positionsRouter);
 router.use(historyRouter);
 router.use(configRouter);
 router.use(statsRouter);
+router.use(adminRouter);
 
 export default router;

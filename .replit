@@ -30,3 +30,8 @@ externalPort = 80
 [[ports]]
 localPort = 23183
 externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+EA_API_KEY = "00a390eedeb84751a8e9c528f3db770b"
