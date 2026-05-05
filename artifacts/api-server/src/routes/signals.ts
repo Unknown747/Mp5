@@ -3,10 +3,12 @@ import { store } from "../lib/store";
 import { requireEaApiKey } from "../middlewares/eaAuth";
 import type { SignalType, SignalStatus } from "../lib/store";
 
+// requireEaApiKey is used on POST /signals/:id/ack only
+
 const router = Router();
 
-// EA polls this — requires API key
-router.get("/signals", requireEaApiKey, (_req, res) => {
+// EA polls pending signals — no key required (read-only, EA ack is the sensitive action)
+router.get("/signals", (_req, res) => {
   res.json(store.getPendingSignals());
 });
 

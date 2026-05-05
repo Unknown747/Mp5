@@ -19,9 +19,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Save, Send, Key, Copy, Check, ShieldCheck } from "lucide-react";
+import { Settings, Save, Send, Key, Copy, Check, ShieldCheck, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 const configSchema = z.object({
   magicNumber: z.number().int(),
@@ -61,6 +61,8 @@ function useApiKey() {
 }
 
 function ApiKeyCard() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { data, isLoading } = useApiKey();
   const [copied, setCopied] = useState(false);
   const [show, setShow] = useState(false);
@@ -72,6 +74,26 @@ function ApiKeyCard() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const regenerate = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/api-key/regenerate", { method: "POST" });
+      if (!res.ok) throw new Error("Failed to regenerate key");
+      return res.json() as Promise<{ apiKey: string; warning?: string }>;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin-api-key"] });
+      setShow(true);
+      toast({
+        title: "API Key Diperbarui",
+        description:
+          "Key baru aktif. Update InpApiKey di MT5 EA Anda, lalu update juga env var EA_API_KEY agar persisten setelah restart.",
+      });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Gagal regenerate API key.", variant: "destructive" });
+    },
+  });
+
   return (
     <Card className="border-primary/40 bg-primary/5 col-span-full">
       <CardHeader className="pb-3">
@@ -81,8 +103,9 @@ function ApiKeyCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-xs text-muted-foreground">
-          Copy this key and paste it into the <code className="text-primary bg-primary/10 px-1 rounded">InpApiKey</code> parameter of your MT5 EA.
-          All push/poll requests from the EA must include this key.
+          Copy key ini dan paste ke parameter{" "}
+          <code className="text-primary bg-primary/10 px-1 rounded">InpApiKey</code> di MT5 EA Anda.
+          Semua request push/ack dari EA harus menyertakan key ini.
         </p>
         {isLoading ? (
           <div className="h-9 bg-muted/40 animate-pulse rounded-md" />
@@ -93,10 +116,15 @@ function ApiKeyCard() {
               <span className="flex-1 truncate select-all text-foreground/90">
                 {show
                   ? (data?.apiKey ?? "—")
-                  : (data?.apiKey ? "•".repeat(Math.min(data.apiKey.length, 32)) : "—")}
+                  : data?.apiKey
+                    ? "•".repeat(Math.min(data.apiKey.length, 32))
+                    : "—"}
               </span>
               {data?.configured && (
-                <Badge variant="outline" className="text-[10px] border-green-600/40 text-green-400 shrink-0">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] border-green-600/40 text-green-400 shrink-0"
+                >
                   Active
                 </Badge>
               )}
@@ -114,22 +142,37 @@ function ApiKeyCard() {
               variant="outline"
               onClick={copy}
               className="shrink-0 border-primary/40 text-primary hover:bg-primary/10"
+              title="Copy key"
             >
-              {copied ? (
-                <Check className="w-4 h-4 text-green-400" />
-              ) : (
-                <Copy className="w-4 h-4" />
-              )}
+              {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => regenerate.mutate()}
+              disabled={regenerate.isPending}
+              className="shrink-0 border-yellow-600/40 text-yellow-400 hover:bg-yellow-400/10"
+              title="Generate key baru (key lama langsung tidak berlaku)"
+            >
+              <RefreshCw className={`w-4 h-4 ${regenerate.isPending ? "animate-spin" : ""}`} />
             </Button>
           </div>
         )}
         <div className="text-[11px] text-muted-foreground bg-muted/20 rounded-md px-3 py-2 border border-border/50 space-y-1">
-          <p className="font-semibold text-foreground/70">MT5 Setup Checklist:</p>
-          <p>1. In MetaTrader 5 → Tools → Options → Expert Advisors → Allow WebRequest for listed URLs</p>
-          <p>2. Add your Replit app URL (e.g. <code className="text-primary">https://your-app.replit.app</code>)</p>
-          <p>3. Set <code className="text-primary">InpServerURL</code> to your Replit URL in EA parameters</p>
-          <p>4. Set <code className="text-primary">InpApiKey</code> to the key above</p>
-          <p>5. Load <code className="text-primary">BestPerformanceEA_Bridge.mq5</code> onto any chart</p>
+          <p className="font-semibold text-foreground/70">Checklist Setup MT5:</p>
+          <p>
+            1. MT5 → Tools → Options → Expert Advisors → Allow WebRequest → tambah URL Replit Anda
+          </p>
+          <p>
+            2. Set <code className="text-primary">InpServerURL</code> ke URL Replit di parameter EA
+          </p>
+          <p>
+            3. Set <code className="text-primary">InpApiKey</code> ke key di atas
+          </p>
+          <p>
+            4. Load <code className="text-primary">BestPerformanceEA_Bridge.mq5</code> ke chart mana
+            saja
+          </p>
         </div>
       </CardContent>
     </Card>
