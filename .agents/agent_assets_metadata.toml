@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "T31YgEeyLIvEP-U4KYd6h"
+uri = "file://BestPerformanceEA.tar.gz"
+type = "unspecified"
+title = "BestPerformanceEA.mq5 — MetaTrader 5 Expert Advisor"
